@@ -23,6 +23,14 @@ management actions.
 
 ![Volumes tab](docs/screenshot-volumes.png)
 
+## VS Code alternative
+
+Similar WSLC container management features are now available in VS Code through
+the [Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers).
+Choose **WSLC** as the container runtime to manage containers, images, and
+volumes from the VS Code Containers view.
+
+![Selecting WSLC as the container runtime](docs/vscode-select-wslc-runtime.png)
 
 ## Requirements
 
