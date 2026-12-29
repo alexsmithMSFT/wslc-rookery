@@ -64,17 +64,19 @@ array, so `Invoke-WslcJson` parses line by line) → `Get-WslcSnapshot` shapes
   and waits, which would hang the UI thread for a whole interactive session.
   `$script:ConnectContainer` writes a small wrapper `.ps1` to `$env:TEMP` and
   launches it detached (`wt.exe -w -1 new-tab`, else plain `pwsh`); the wrapper
-  self-deletes, tries `wslc start -ai`, and falls back to `wslc exec -i -t` on
-  `ERROR_NOT_SUPPORTED`. Note `wt.exe` re-parses its own command line and strips
-  per-argument quoting, so its arguments are passed as one pre-quoted string and
-  the tab title is set from inside the wrapper, not with `--title`.
+  self-deletes and uses the Interactive metadata hint to choose either
+  `wslc start -ai` or `wslc exec -i -t`. A nonzero exit from an attached session
+  is reported without opening a fallback shell. `wt.exe` re-parses its own
+  command line and strips per-argument quoting, so its arguments are passed as
+  one pre-quoted string and the tab title is set from inside the wrapper, not
+  with `--title`.
 - **Container status** is `wslc`'s own `State` string, normalised by
   `Get-ContainerStatusText`.
 - **Interactive detection** (`Get-ContainerInteractive`) brace-counts the JSON
   value out of the `com.microsoft.wsl.container.metadata` label and treats a
   non-zero `V1.InitProcessFlags` as interactive. The label value is JSON
   containing commas, so the label list cannot be split on `,`. Any parse failure
-  degrades to "not interactive"; it is only a hint, never a gate.
+  degrades to "not interactive", so Connect chooses an exec shell.
 - **Selection, sort and scroll are preserved across refreshes** by
   `$script:UpdateGrid`. Assigning `ItemsSource` builds a new CollectionView, so
   `Items.SortDescriptions` and each column's `SortDirection` must be captured
@@ -93,5 +95,5 @@ array, so `Invoke-WslcJson` parses line by line) → `Get-WslcSnapshot` shapes
 Read + basic lifecycle management only (start/stop/kill/remove, rmi, volume
 remove, prune, logs, inspect), plus **Connect**, which opens a container in a
 host terminal. No build/run/create/pull/push, networks, or registries — those
-stay in the `wslc` CLI. `exec` is used only as the Connect fallback shell, not
+stay in the `wslc` CLI. `exec` is used only for the Connect shell, not
 as a general capability. Version is `0.3`, tracked in `$script:AppVersion`.
