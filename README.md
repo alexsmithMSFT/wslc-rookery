@@ -4,8 +4,9 @@
   <img src="docs/WSLC Rookery Logo.png" alt="WSLC Rookery logo" width="200">
 </p>
 
-A desktop GUI tool for managing [WSL containers](https://learn.microsoft.com/en-us/windows/wsl/wsl-container)
-(`wslc.exe`) on a local machine — a big piece missing for `wslc` compared to other desktop container runtimes. A *rookery* is a penguin colony; this one lets you watch over your whole flock of WSL containers at a glance.
+A standalone desktop GUI for managing [WSL containers](https://learn.microsoft.com/en-us/windows/wsl/wsl-container)
+(`wslc.exe`) on your Windows machine. A *rookery* is a penguin colony; this one
+lets you watch over your whole flock of WSL containers at a glance.
 
 It's a single PowerShell 7 + WPF window that polls `wslc.exe` and shows your
 images, containers (with live stats), and volumes, with buttons for the common
@@ -25,25 +26,33 @@ management actions.
 
 ## VS Code alternative
 
-Similar WSLC container management features are now available in VS Code through
-the [Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers).
-Choose **WSLC** as the container runtime to manage containers, images, and
-volumes from the VS Code Containers view.
+The [Container Tools extension](https://marketplace.visualstudio.com/items?itemName=ms-azuretools.vscode-containers)
+offers similar management features in VS Code. Use **Choose Container Runtime**
+and select **WSLC** on Windows to manage containers, images, and volumes in
+Container Explorer. VS Code may label the WSLC runtime option as preview even
+though WSL containers are generally available.
 
 ![Selecting WSLC as the container runtime](docs/vscode-select-wslc-runtime.png)
 
+For developing inside containers, see the separate
+[Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers).
+
 ## Requirements
 
-- Windows with the **WSL container** feature installed (`wslc.exe` on PATH, or at
-  `%ProgramFiles%\WSL\wslc.exe`). WSL containers are currently available only as a
-  **public preview** in the WSL pre-release build. Install/update it with:
+- Windows with a current stable version of **WSL** that includes `wslc.exe`
+  (on PATH or at `%ProgramFiles%\WSL\wslc.exe`).
+  [WSL containers are generally available](https://blogs.windows.com/windowsdeveloper/2026/09/29/wsl-containers-now-generally-available/);
+  no pre-release update is needed. If WSL is already installed, update it and
+  check the installed versions:
 
   ```powershell
-  wsl.exe --update --pre-release
+  wsl --update
+  wsl --version
+  wslc version
   ```
 
-  See the [WSL pre-release builds](https://github.com/microsoft/WSL/releases) and
-  the [Get started with WSL containers tutorial](https://learn.microsoft.com/en-us/windows/wsl/tutorials/wsl-containers).
+  For installation help, see the [WSL container tutorial](https://learn.microsoft.com/en-us/windows/wsl/tutorials/wsl-containers)
+  and [WSL releases](https://github.com/microsoft/WSL/releases/latest).
 - **PowerShell 7** (`pwsh`).
 
 ## Run it
@@ -54,11 +63,10 @@ Double-click **`Start-WslcRookery.cmd`**, or from a terminal:
 pwsh -File .\WslcRookery.ps1
 ```
 
-> WPF needs an STA thread and pwsh 7 has no `-STA` switch, so the script hosts
-> its window on a dedicated STA runspace automatically. No extra flags needed.
-
-Add **`-Demo`** to fill the grids with synthetic placeholder data (no real
-`wslc` calls) — handy for screenshots and docs:
+Add **`-Demo`** to try the interface with sample data. Buttons still show
+confirmations where applicable, but even if you confirm **Kill**, **Remove**,
+or **Prune**, the action is only simulated. Demo mode never runs `wslc` or
+changes real container resources:
 
 ```powershell
 pwsh -File .\WslcRookery.ps1 -Demo
@@ -67,7 +75,7 @@ pwsh -File .\WslcRookery.ps1 -Demo
 ## Features
 
 * **Containers** tab — live grid (auto-refresh every 3s) joining `wslc container
-list --all` 
+list --all`
     * With `wslc stats`:
 Name · Status · Interactive · Image · CPU% · Mem% · Mem usage · Net I/O ·
 Block I/O · PIDs · Container ID · Created
@@ -75,13 +83,12 @@ Block I/O · PIDs · Container ID · Created
       Prune stopped
 
 * **Images** tab — Repository · Tag · Image ID · Size · Created
-    * Actions: Remove (rmi) · Inspect · Prune unused
+    * Actions: Remove (rmi) · Inspect · Prune dangling images
 
 * **Volumes** tab — Name · Driver.
-    * Actions: Remove · Inspect · Prune unused
+    * Actions: Remove · Inspect · Prune unused anonymous local volumes
 
-* Toolbar: 
-    * Refresh now button and an Auto-refresh (3s) toggle. 
+* Toolbar: Refresh now button and an Auto-refresh (3s) toggle.
 
 * Status bar shows object counts, last refresh time, and any `wslc` error.
 * Destructive actions (kill/remove/prune) ask for confirmation.
@@ -91,24 +98,13 @@ Block I/O · PIDs · Container ID · Created
 
 ## How it works
 
-- All data comes from `wslc <cmd> --format json`. That output is **NDJSON** (one
-  JSON object per line, not an array), so each line is parsed on its own.
-- A background runspace does the polling so the UI never blocks; a
-  `DispatcherTimer` copies the latest snapshot into the grids.
-- Container status is `wslc`'s own `State` string (`running`, `exited`, ...);
-  use **Inspect** for authoritative detail.
-- Clicking a column header sorts the grid, and the sort, the selected row and the
-  scroll position are all preserved across refreshes.
-- The **Interactive** column is read from the container's
-  `com.microsoft.wsl.container.metadata` label: a non-zero `InitProcessFlags`
-  means the container was created with an interactive init process, which is what
-  `wslc start -ai` needs.
-- **Connect** launches a detached terminal (Windows Terminal when available,
-  otherwise a plain `pwsh` console) running a small wrapper script. Containers
-  marked interactive use `wslc start -ai <id>`. Non-interactive containers skip
-  attach and use `wslc exec -i -t <id> <shell>` (preferring `bash`, else `sh`).
-  When an interactive session ends, Connect reports its exit code and does not
-  open a fallback shell.
+Rookery checks WSL in the background to keep the lists and stats up to date.
+Refreshes preserve your sort order, selection, and scroll position. Use
+**Logs** or **Inspect** when you need more detail about a resource.
+
+**Connect** opens a separate terminal window. It joins the container's
+interactive session when available, or opens a shell for a non-interactive
+container.
 
 ## Files
 
@@ -121,9 +117,18 @@ Block I/O · PIDs · Container ID · Created
 
 ## Limitations
 
-- Read + basic lifecycle management only, plus **Connect**. No build/run/create/
-  pull/push, networks, or registries (use the `wslc` CLI for those). `exec` is
-  used only to open a shell when `start -ai` is not supported.
+Rookery focuses on monitoring local resources and managing their basic
+lifecycle. Currently, it doesn't provide:
+
+- Network management, including attaching containers to networks.
+- Creating and configuring new containers.
+- Compose stack management.
+- Viewing containers across multiple WSLc sessions.
+- Historical resource usage charts; Rookery shows current stats only.
+
+Use the `wslc` CLI for image builds, pulls, pushes, and registry management.
+**Connect** opens a terminal; it isn't a general-purpose command runner.
+
 - `wslc` is an evolving tool; flags/output may change. If a column shows
   blank or an action fails, check the status bar / the popup error text.
 

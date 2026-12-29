@@ -1,8 +1,7 @@
 <#
 .SYNOPSIS
     WSLC Rookery - a lightweight, local-only desktop GUI for managing WSL
-    containers (wslc.exe) - a big piece missing for `wslc` compared to other
-    desktop container runtimes. A rookery is a penguin colony; this one lets you
+    containers (wslc.exe). A rookery is a penguin colony; this one lets you
     watch over your whole flock of WSL containers at a glance.
 
 .DESCRIPTION
@@ -56,7 +55,7 @@ function Resolve-WslcPath {
     if ($cmd) { return $cmd.Path }
     $fallback = Join-Path $env:ProgramFiles 'WSL\wslc.exe'
     if (Test-Path $fallback) { return $fallback }
-    throw "wslc.exe not found (checked PATH and '$fallback'). Install the WSL container feature."
+    throw "wslc.exe not found (checked PATH and '$fallback'). Install WSL if needed, then run 'wsl --update' to get WSL containers."
 }
 
 # `wslc ... --format json` emits NDJSON: one standalone JSON object per line, not
@@ -552,7 +551,7 @@ public static extern void SetCurrentProcessExplicitAppUserModelID([System.Runtim
             <Button x:Name="IRemoveBtn"  Content="Remove (rmi)" Padding="8,3" Margin="0,0,6,0"/>
             <Button x:Name="IInspectBtn" Content="Inspect"      Padding="8,3" Margin="0,0,6,0"/>
             <Separator Width="1" Margin="4,0"/>
-            <Button x:Name="IPruneBtn"   Content="Prune unused" Padding="8,3" Margin="6,0,0,0"/>
+            <Button x:Name="IPruneBtn"   Content="Prune dangling images" Padding="8,3" Margin="6,0,0,0"/>
           </StackPanel>
           <DataGrid x:Name="ImagesGrid" AutoGenerateColumns="False" IsReadOnly="True"
                     SelectionMode="Single" CanUserSortColumns="True" GridLinesVisibility="Horizontal">
@@ -574,7 +573,7 @@ public static extern void SetCurrentProcessExplicitAppUserModelID([System.Runtim
             <Button x:Name="VRemoveBtn"  Content="Remove"       Padding="8,3" Margin="0,0,6,0"/>
             <Button x:Name="VInspectBtn" Content="Inspect"      Padding="8,3" Margin="0,0,6,0"/>
             <Separator Width="1" Margin="4,0"/>
-            <Button x:Name="VPruneBtn"   Content="Prune unused" Padding="8,3" Margin="6,0,0,0"/>
+            <Button x:Name="VPruneBtn"   Content="Prune unused anonymous volumes" Padding="8,3" Margin="6,0,0,0"/>
           </StackPanel>
           <DataGrid x:Name="VolumesGrid" AutoGenerateColumns="False" IsReadOnly="True"
                     SelectionMode="Single" CanUserSortColumns="True" GridLinesVisibility="Horizontal">
@@ -884,7 +883,7 @@ if (`$interactive) {
         & $script:ShowText "Inspect - $($c.Name)" $res.Text
     })
     $script:ui.CPruneBtn.Add_Click({
-        if (& $script:Confirm 'Remove ALL stopped containers?') { & $script:DoAction @('container','prune') 'Pruning stopped containers...' }
+        if (& $script:Confirm 'Remove ALL stopped containers?') { & $script:DoAction @('container','prune','--force') 'Pruning stopped containers...' }
     })
 
     # ---- Image actions ----
@@ -903,7 +902,9 @@ if (`$interactive) {
         & $script:ShowText "Inspect image - $($im.IdShort)" $res.Text
     })
     $script:ui.IPruneBtn.Add_Click({
-        if (& $script:Confirm 'Remove all unused (dangling) images?') { & $script:DoAction @('image','prune') 'Pruning unused images...' }
+        if (& $script:Confirm 'Remove all dangling images?') {
+            & $script:DoAction @('image','prune','--force') 'Pruning dangling images...'
+        }
     })
 
     # ---- Volume actions ----
@@ -921,7 +922,9 @@ if (`$interactive) {
         & $script:ShowText "Inspect volume - $($v.Name)" $res.Text
     })
     $script:ui.VPruneBtn.Add_Click({
-        if (& $script:Confirm 'Remove all unused local volumes?') { & $script:DoAction @('volume','prune') 'Pruning unused volumes...' }
+        if (& $script:Confirm 'Remove all unused anonymous local volumes? Named volumes will not be removed.') {
+            & $script:DoAction @('volume','prune','--force') 'Pruning unused anonymous volumes...'
+        }
     })
 
     # ---- Toolbar ----
